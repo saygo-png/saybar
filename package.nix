@@ -6,7 +6,7 @@
 niceHaskell.mkPackageNoIFD {
   src = ./.;
   cabal2nix = ./cabal.nix;
-  developPackageArgs.overrides = _: _: {
+  dependencies = {
     sayland = niceHaskell.mkPackageNoIFD {
       src = saylandSrc;
       cabal2nix = "${saylandSrc}/cabal.nix";
