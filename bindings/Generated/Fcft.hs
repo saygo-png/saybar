@@ -149,7 +149,7 @@ newtype Pixman_format_code_t = Pixman_format_code_t
   { unwrapPixman_format_code_t :: BG.CUInt
   }
   deriving stock (Eq, BG.Generic, Ord)
-  deriving newtype (BG.HasFFIType)
+  deriving newtype (BG.Bitfield, BG.HasFFIType)
 
 instance Marshal.StaticSize Pixman_format_code_t where
 
@@ -748,7 +748,7 @@ newtype Fcft_log_colorize = Fcft_log_colorize
   { unwrapFcft_log_colorize :: BG.CUInt
   }
   deriving stock (Eq, BG.Generic, Ord)
-  deriving newtype (BG.HasFFIType)
+  deriving newtype (BG.Bitfield, BG.HasFFIType)
 
 instance Marshal.StaticSize Fcft_log_colorize where
 
@@ -879,7 +879,7 @@ newtype Fcft_log_class = Fcft_log_class
   { unwrapFcft_log_class :: BG.CUInt
   }
   deriving stock (Eq, BG.Generic, Ord)
-  deriving newtype (BG.HasFFIType)
+  deriving newtype (BG.Bitfield, BG.HasFFIType)
 
 instance Marshal.StaticSize Fcft_log_class where
 
@@ -1029,7 +1029,7 @@ newtype Fcft_subpixel = Fcft_subpixel
   { unwrapFcft_subpixel :: BG.CUInt
   }
   deriving stock (Eq, BG.Generic, Ord)
-  deriving newtype (BG.HasFFIType)
+  deriving newtype (BG.Bitfield, BG.HasFFIType)
 
 instance Marshal.StaticSize Fcft_subpixel where
 
@@ -2001,7 +2001,7 @@ newtype Fcft_capabilities = Fcft_capabilities
   { unwrapFcft_capabilities :: BG.CUInt
   }
   deriving stock (Eq, BG.Generic, Ord)
-  deriving newtype (BG.HasFFIType)
+  deriving newtype (BG.Bitfield, BG.HasFFIType)
 
 instance Marshal.StaticSize Fcft_capabilities where
 
@@ -3075,7 +3075,7 @@ newtype Fcft_scaling_filter = Fcft_scaling_filter
   { unwrapFcft_scaling_filter :: BG.CUInt
   }
   deriving stock (Eq, BG.Generic, Ord)
-  deriving newtype (BG.HasFFIType)
+  deriving newtype (BG.Bitfield, BG.HasFFIType)
 
 instance Marshal.StaticSize Fcft_scaling_filter where
 
@@ -3287,7 +3287,7 @@ newtype Fcft_emoji_presentation = Fcft_emoji_presentation
   { unwrapFcft_emoji_presentation :: BG.CUInt
   }
   deriving stock (Eq, BG.Generic, Ord)
-  deriving newtype (BG.HasFFIType)
+  deriving newtype (BG.Bitfield, BG.HasFFIType)
 
 instance Marshal.StaticSize Fcft_emoji_presentation where
 

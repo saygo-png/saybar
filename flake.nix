@@ -14,10 +14,8 @@
       url = "github:saygo-png/sayland";
       flake = false;
     };
-    hs-bindgen = {
-      url = "github:well-typed/hs-bindgen";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # Uses its own pinned nixpkgs: its deps don't always build on current unstable.
+    hs-bindgen.url = "github:well-typed/hs-bindgen";
     systems = {
       url = "path:./systems.nix";
       flake = false;
