@@ -10,7 +10,9 @@ import Relude
 dateModule :: BarModule
 dateModule =
   BarModule
-    { start = \env -> getDate <$ everyMs 3000 env
+    { initial = ""
+    , subscribe = \_ -> poll 3000 getDate
+    , view = id
     , render = textRender
     }
   where

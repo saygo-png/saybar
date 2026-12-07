@@ -65,12 +65,9 @@ program = do
     Event_wl_buffer_release ->
       atomically . void $ tryTakeTMVar freeBuffer
 
-  let moduleEnv =
-        ModuleEnv
-          { registry = registry
-          , requestRedraw = atomically . void $ tryPutTMVar wakeUp ()
-          }
-  modules <- traverse (traverse (startModule moduleEnv)) makeModules
+  let moduleEnv = ModuleEnv{registry = registry}
+      redraw = void $ tryPutTMVar wakeUp ()
+  modules <- traverse (traverse (startModule moduleEnv redraw)) makeModules
 
   let createBar = do
         wlSurfaceID <- newObject wlCompositor Request_wl_compositor_create_surface

@@ -39,39 +39,36 @@ data Workspace = Workspace
 
 type WorkspaceMap = Map Word32 PendingWorkspace
 
+-- | `pending` collects events until `done` promotes it to `shown`,
+--   so rendering always sees a consistent snapshot.
+data WorkspacesState = WorkspacesState
+  { pending :: !WorkspaceMap
+  , shown :: ![Workspace]
+  }
+
 -- | Workspace list, driven by the ext-workspace-v1 protocol.
 workspaceModule :: BarModule
 workspaceModule =
   BarModule
-    { start = startWorkspaces
+    { initial = WorkspacesState mempty []
+    , subscribe = subscribeWorkspaces
+    , view = (.shown)
     , render = renderWorkspaces
     }
 
-{- | Register the workspace event handlers and bind the workspace manager.
-
-  `pendingRef` accumulates event-by-event within a batch.
-  `workspacesVar` is only updated on `done` and is what gets rendered.
-  This means rendering always sees a consistent snapshot (is atomic).
--}
-startWorkspaces :: ModuleEnv -> Wayland Client (IO [Workspace])
-startWorkspaces env = do
-  pendingRef :: IORef WorkspaceMap <- newIORef mempty
-  workspacesVar :: TVar [Workspace] <- newTVarIO mempty
-
+-- | Register the workspace event handlers and bind the workspace manager.
+subscribeWorkspaces :: ModuleEnv -> ((WorkspacesState -> WorkspacesState) -> IO ()) -> Wayland Client ()
+subscribeWorkspaces env update = do
   onEventDo $ \_ -> \case
-    Event_ext_workspace_manager_v1_done -> do
-      pending <- readIORef pendingRef
-      whenJust (resolveWorkspaces pending) $ \resolved -> do
-        atomically $ writeTVar workspacesVar resolved
-        liftIO env.requestRedraw
+    Event_ext_workspace_manager_v1_done -> liftIO $ update commit
     _ -> pass
 
   onEventDo $ \oid ev ->
-    modifyIORef pendingRef $ \pending -> workspaceEventsHandler pending (fromAnyObjectID oid) ev
+    liftIO . update $ \s -> s{pending = workspaceEventsHandler s.pending (fromAnyObjectID oid) ev}
 
-  _ <- bindToInterface @Ext_workspace_manager_v1 env.registry
-
-  pure $ readTVarIO workspacesVar
+  void $ bindToInterface @Ext_workspace_manager_v1 env.registry
+  where
+    commit s = maybe s (\resolved -> s{shown = resolved}) (resolveWorkspaces s.pending)
 
 workspaceEventsHandler :: WorkspaceMap -> Word32 -> Event_ext_workspace_handle_v1 -> WorkspaceMap
 workspaceEventsHandler workspaces oid = \case

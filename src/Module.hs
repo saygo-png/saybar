@@ -1,9 +1,7 @@
 -- | The interface of bar modules.
 --
---   A module is self-contained. Its 'start' action does all the setup the
---   module needs (registering Wayland event handlers, binding globals, forking
---   timer threads, allocating its own state) and hands back an action that reads
---   the module's current data.
+--   Each module declares its state, how it changes and how to draw it.
+--   The bar stores the state and redraws when a module's view changes.
 module Module (
   BarModule (..),
   ModuleEnv (..),
@@ -13,7 +11,7 @@ module Module (
   StartedModule,
   startModule,
   runModule,
-  everyMs,
+  poll,
   textRender,
 ) where
 
@@ -27,11 +25,9 @@ import Sayland
 import Types
 
 -- | Env that modules have access to.
-data ModuleEnv = ModuleEnv
+newtype ModuleEnv = ModuleEnv
   { registry :: Wl_registry
   -- ^ Already populated (a roundtrip has happened), so globals can be bound.
-  , requestRedraw :: IO ()
-  -- ^ Ask the bar to render a new frame.
   }
 
 data Spacer = Spacer
@@ -45,29 +41,41 @@ data RenderCtx = RenderCtx
 
 type RenderFrom a = RenderCtx -> a -> IO (RenderResult, Float)
 
-data BarModule = forall a. BarModule
-  { start :: ModuleEnv -> Wayland Client (IO a)
-  -- ^ Set the module up and return an action reading its current data.
-  , render :: RenderFrom a
+data BarModule = forall s v. (Eq v) => BarModule
+  { initial :: s
+  -- ^ State before any update arrives.
+  , subscribe :: ModuleEnv -> ((s -> s) -> IO ()) -> Wayland Client ()
+  -- ^ Connect event sources (Wayland events, timers) to the update function.
+  , view :: s -> v
+  -- ^ The part of the state that is drawn. Redraws happen only when it changes.
+  , render :: RenderFrom v
   }
 
--- | A module after 'start': ready to be drawn.
+-- | A module whose state is live, ready to be drawn.
 type StartedModule = RenderCtx -> IO (RenderResult, Float)
 
-startModule :: ModuleEnv -> BarModule -> Wayland Client StartedModule
-startModule env (BarModule start render) = do
-  getData <- start env
-  pure $ \ctx -> getData >>= render ctx
+-- | Create the module's state and subscribe it. @redraw@ runs when the view changes.
+startModule :: ModuleEnv -> STM () -> BarModule -> Wayland Client StartedModule
+startModule env redraw (BarModule initial subscribe view render) = do
+  stateVar <- newTVarIO initial
+  let update f = atomically $ do
+        old <- readTVar stateVar
+        let !new = f old
+        writeTVar stateVar new
+        when (view new /= view old) redraw
+  subscribe env update
+  pure $ \ctx -> readTVarIO stateVar >>= render ctx . view
 
 runModule :: RenderCtx -> Either Spacer StartedModule -> IO (Either Spacer (RenderResult, Float))
 runModule ctx = traverse ($ ctx)
 
--- | Helper for polling modules: request a redraw every @interval@ milliseconds.
-everyMs :: Int -> ModuleEnv -> Wayland Client ()
-everyMs interval env =
+-- | Run @fetch@ now and every @interval@ ms, replacing the state with the result.
+poll :: Int -> IO s -> ((s -> s) -> IO ()) -> Wayland Client ()
+poll interval fetch update =
   liftIO . void . forkIO . forever $ do
+    new <- fetch
+    update (const new)
     threadDelay (interval * 1000)
-    env.requestRedraw
 
 -- | Render a plain line of text at the origin.
 textRender :: RenderFrom Text

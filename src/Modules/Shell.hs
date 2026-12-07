@@ -8,7 +8,9 @@ import System.Process.Typed
 shellModule :: Text -> Int -> BarModule
 shellModule cmd interval =
   BarModule
-    { start = \env -> getOutput <$ everyMs interval env
+    { initial = ""
+    , subscribe = \_ -> poll interval getOutput
+    , view = id
     , render = textRender
     }
   where
