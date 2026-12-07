@@ -15,8 +15,10 @@ fi = fromIntegral
 -- | Write an image to a Wayland ARGB8888 buffer.
 writeImage :: Handle -> Image -> IO ()
 writeImage handle image =
-  VS.unsafeWith image.pixels $ \ptr ->
-    hPutBuf handle ptr (VS.length image.pixels * 4)
+  VS.unsafeWith px $ \ptr ->
+    hPutBuf handle ptr (VS.length px * 4)
+  where
+    px = imagePixels image
 
 {- | Run every module left-to-right, compose their drawings, rasterize.
   Each module's render function returns the pixel width it consumed,
@@ -26,7 +28,7 @@ renderBar :: RenderCtx -> [Either Spacer StartedModule] -> IO Image
 renderBar ctx modules = do
   drawings <- mapM (runModule ctx) modules
   let finalGlyphs = map (translateGlyph 0 (-13)) $ composeDrawings drawings
-  pure $ generateCanvas (fi bufferWidth) (fi bufferHeight) finalGlyphs
+  generateCanvas (fi bufferWidth) (fi bufferHeight) finalGlyphs
   where
     baseline :: Float = fi bufferHeight * 0.75
     composeDrawings :: [Either Spacer (RenderResult, Float)] -> RenderResult

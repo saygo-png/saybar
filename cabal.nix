@@ -1,6 +1,20 @@
-{ mkDerivation, base, bytestring, containers, criterion, fcft
-, hs-bindgen-runtime, JuicyPixels, lib, network, pixman, relude
-, sayland, time, typed-process, unix, vector
+{
+  mkDerivation,
+  base,
+  containers,
+  criterion,
+  fcft,
+  hs-bindgen-runtime,
+  JuicyPixels,
+  lib,
+  liquidhaskell,
+  pixman,
+  relude,
+  sayland,
+  time,
+  typed-process,
+  unix,
+  vector,
 }:
 mkDerivation {
   pname = "saybar";
@@ -9,15 +23,20 @@ mkDerivation {
   isLibrary = false;
   isExecutable = true;
   libraryHaskellDepends = [
-    base bytestring containers hs-bindgen-runtime JuicyPixels relude
-    sayland time typed-process vector
+    base
+    containers
+    hs-bindgen-runtime
+    liquidhaskell
+    relude
+    sayland
+    time
+    typed-process
+    vector
   ];
-  libraryPkgconfigDepends = [ fcft pixman ];
-  executableHaskellDepends = [
-    base bytestring containers JuicyPixels network relude sayland unix
-  ];
-  executablePkgconfigDepends = [ fcft ];
-  benchmarkHaskellDepends = [ base criterion JuicyPixels relude ];
+  libraryPkgconfigDepends = [fcft pixman];
+  executableHaskellDepends = [base containers relude sayland unix];
+  executablePkgconfigDepends = [fcft];
+  benchmarkHaskellDepends = [base criterion JuicyPixels relude];
   doHaddock = false;
   homepage = "https://github.com/saygo-png/saybar";
   description = "extensible Wayland bar configured in source";

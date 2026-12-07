@@ -73,6 +73,7 @@ library saybar-internal
     containers,
     fcft-bindings,
     hs-bindgen-runtime,
+    liquidhaskell,
     sayland,
     time,
     typed-process,

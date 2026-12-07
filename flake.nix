@@ -70,6 +70,7 @@
         inputsFrom = [self.packages.${system}.saybar.env];
         packages = [
           self.formatter.${system}
+          pkgs.z3
           pkgs.cabal-install
           pkgs.haskell-language-server
           generate-cabal2nix
