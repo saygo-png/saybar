@@ -1,7 +1,6 @@
 module RenderText (getGlyphs, renderGlyphs, translateGlyph, generateCanvas) where
 
 import Control.Monad (foldM)
-import Data.Ix (inRange)
 import Data.Text qualified as T
 import Data.Vector.Storable qualified as VS
 import Data.Vector.Storable.Mutable qualified as MVS
@@ -90,14 +89,17 @@ generateCanvas w h glyphs = Image w h $ VS.create $ do
 
   forM_ glyphs $ \glyph -> do
     let glyphImg = glyph.rgImage
+        -- Clip the glyph to the canvas once, in glyph coordinates
+        x0 = max 0 (negate glyph.rgX)
+        x1 = min glyphImg.width (w - glyph.rgX)
+        y0 = max 0 (negate glyph.rgY)
+        y1 = min glyphImg.height (h - glyph.rgY)
+        rowLen = x1 - x0
 
-    -- Stamp each pixel of the glyph onto the canvas
-    forM_ [0 .. glyphImg.width - 1] $ \x ->
-      forM_ [0 .. glyphImg.height - 1] $ \y -> do
-        let targetX = glyph.rgX + x
-            targetY = glyph.rgY + y
-        -- Boundary check to prevent crashes if a glyph peaks off-screen
-        when (inRange ((0, 0), (w - 1, h - 1)) (targetX, targetY))
-          $ MVS.unsafeWrite canvas (targetY * w + targetX) (VS.unsafeIndex glyphImg.pixels (y * glyphImg.width + x))
+    -- Copy the visible part row by row
+    when (rowLen > 0) $ forM_ [y0 .. y1 - 1] $ \y ->
+      VS.copy
+        (MVS.slice ((glyph.rgY + y) * w + glyph.rgX + x0) rowLen canvas)
+        (VS.slice (y * glyphImg.width + x0) rowLen glyphImg.pixels)
 
   pure canvas
