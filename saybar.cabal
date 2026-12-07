@@ -95,7 +95,7 @@ executable saybar
   import: common-options
   ghc-options:
     -rtsopts
-    -with-rtsopts=-A256k
+    "-with-rtsopts=-A64k -I0"
 
   hs-source-dirs: app
   pkgconfig-depends: fcft
