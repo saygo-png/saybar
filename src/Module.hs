@@ -64,7 +64,16 @@ startModule env redraw (BarModule initial subscribe view render) = do
         writeTVar stateVar new
         when (view new /= view old) redraw
   subscribe env update
-  pure $ \ctx -> readTVarIO stateVar >>= render ctx . view
+  -- Re-render only when this module's view changed since its last render.
+  cache <- newIORef Nothing
+  pure $ \ctx -> do
+    v <- view <$> readTVarIO stateVar
+    readIORef cache >>= \case
+      Just (cachedView, result) | cachedView == v -> pure result
+      _ -> do
+        result <- render ctx v
+        writeIORef cache $ Just (v, result)
+        pure result
 
 runModule :: RenderCtx -> Either Spacer StartedModule -> IO (Either Spacer (RenderResult, Float))
 runModule ctx = traverse ($ ctx)
