@@ -1,9 +1,9 @@
-module Bar (writeSwizzledRGBAtoBGRA, renderBar) where
+module Bar (writeImage, renderBar) where
 
-import Codec.Picture
 import Config
 import Data.Vector.Storable qualified as VS
 import GHC.IO.Handle (hPutBuf)
+import Image
 import Module
 import Relude hiding (ByteString)
 import RenderText
@@ -12,31 +12,17 @@ import Types
 fi :: forall a b. (Integral a, Num b) => a -> b
 fi = fromIntegral
 
--- | Convert RGBA to BGRA (A format understood by Wayland)
-writeSwizzledRGBAtoBGRA :: Handle -> Image PixelRGBA8 -> IO ()
-writeSwizzledRGBAtoBGRA handle image =
-  VS.unsafeWith swizzled $ \ptr ->
-    hPutBuf handle ptr (VS.length swizzled)
-  where
-    px = imageData image
-    premul c a = fromIntegral (fromIntegral c * fromIntegral a `div` 255 :: Word16)
-    swizzled = VS.generate (VS.length px) $ \i ->
-      let base = (i `div` 4) * 4
-          r = VS.unsafeIndex px base
-          g = VS.unsafeIndex px (base + 1)
-          b = VS.unsafeIndex px (base + 2)
-          a = VS.unsafeIndex px (base + 3)
-       in case i `mod` 4 of
-            0 -> premul b a
-            1 -> premul g a
-            2 -> premul r a
-            _ -> a
+-- | Write an image to a Wayland ARGB8888 buffer.
+writeImage :: Handle -> Image -> IO ()
+writeImage handle image =
+  VS.unsafeWith image.pixels $ \ptr ->
+    hPutBuf handle ptr (VS.length image.pixels * 4)
 
 {- | Run every module left-to-right, compose their drawings, rasterize.
   Each module's render function returns the pixel width it consumed,
   which is used to advance the pen for the next module.
 -}
-renderBar :: RenderCtx -> [Either Spacer StartedModule] -> IO (Image PixelRGBA8)
+renderBar :: RenderCtx -> [Either Spacer StartedModule] -> IO Image
 renderBar ctx modules = do
   drawings <- mapM (runModule ctx) modules
   let finalGlyphs = map (translateGlyph 0 (-13)) $ composeDrawings drawings

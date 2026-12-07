@@ -15,10 +15,10 @@ module Module (
   textRender,
 ) where
 
-import Codec.Picture (PixelRGBA8)
 import Control.Concurrent (forkIO, threadDelay)
 import Foreign (Ptr)
 import Generated.Fcft (Fcft_font)
+import Image (Color)
 import Relude
 import RenderText (getGlyphs, renderGlyphs)
 import Sayland
@@ -36,7 +36,7 @@ data RenderCtx = RenderCtx
   { font :: Ptr Fcft_font
   , fontSize :: Int
   , moduleGap :: Float
-  , drawColor :: PixelRGBA8
+  , drawColor :: Color
   }
 
 type RenderFrom a = RenderCtx -> a -> IO (RenderResult, Float)

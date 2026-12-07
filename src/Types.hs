@@ -2,13 +2,13 @@
 
 module Types where
 
-import Codec.Picture (Image, PixelRGBA8)
+import Image (Image)
 import Relude
 
 type RenderResult = [RenderedGlyph]
 
 data RenderedGlyph = RenderedGlyph
-  { rgImage :: !(Image PixelRGBA8)
+  { rgImage :: !Image
   , rgX :: !Int -- top-left x in pen-coordinate space
   , rgY :: !Int -- top-left y in pen-coordinate space
   }

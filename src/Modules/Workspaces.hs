@@ -7,9 +7,9 @@ module Modules.Workspaces (
   renderWorkspaces,
 ) where
 
-import Codec.Picture (PixelRGBA8 (PixelRGBA8))
 import Data.Map qualified as Map
 import Data.Text qualified as T
+import Image (Color (..))
 import Module
 import Relude hiding (get, put)
 import Sayland
@@ -112,8 +112,8 @@ renderWorkspaces :: RenderFrom [Workspace]
 renderWorkspaces ctx workspaces = textRender ctx visible
   where
     -- TODO: implement different colors
-    _activeColor = PixelRGBA8 251 241 199 255
-    _urgentColor = PixelRGBA8 251 73 52 255
+    _activeColor = Color 251 241 199 255
+    _urgentColor = Color 251 73 52 255
 
     visible = T.intercalate " " $ mapMaybe toLabel workspaces
 

@@ -3,8 +3,6 @@
 module Main (main) where
 
 import Bar
-import Codec.Picture (PixelRGBA8 (..))
-import Codec.Picture.Types (Image)
 import Config
 import Control.Exception
 import Data.Set qualified as Set
@@ -13,6 +11,7 @@ import GHC.Conc (orElse, retry)
 import GHC.IO.Handle
 import Generated.Fcft
 import Generated.Fcft.Safe
+import Image (Color (..), Image)
 import Manual.Fcft
 import Module
 import Relude hiding (ByteString, get, isPrefixOf, put)
@@ -96,14 +95,14 @@ program = do
   font <- liftIO $ fcft_from_name2 ["monospace:size=14"] Nothing nullPtr
 
   textRun <- liftIO $ getGlyphs font " "
-  (_, gap) <- liftIO $ renderGlyphs font textRun (PixelRGBA8 0 0 0 0) 0 0
+  (_, gap) <- liftIO $ renderGlyphs font textRun (Color 0 0 0 0) 0 0
 
   let ctx =
         RenderCtx
           { font = font
           , fontSize = 11
           , moduleGap = gap
-          , drawColor = PixelRGBA8 213 196 161 255 -- #d5c4a1
+          , drawColor = Color 213 196 161 255 -- #d5c4a1
           }
 
   let makeSharedMemoryObject = shmOpen poolName (ShmOpenFlags True True False True) (Relude.foldl' unionFileModes ownerWriteMode [ownerReadMode])
@@ -152,10 +151,10 @@ program = do
 
   liftIO . void $ bracket makeSharedMemoryObject removeSharedMemoryObject useSharedMemoryObject
   where
-    putImage :: Wl_surface -> Handle -> Image PixelRGBA8 -> (Wl_buffer, Word32) -> Wayland Client ()
+    putImage :: Wl_surface -> Handle -> Image -> (Wl_buffer, Word32) -> Wayland Client ()
     putImage wlSurface fileHandle image (buffer, offset) = do
       liftIO . hSeek fileHandle AbsoluteSeek $ fi offset
-      liftIO $ writeSwizzledRGBAtoBGRA fileHandle image
+      liftIO $ writeImage fileHandle image
       sendMsg wlSurface $ Request_wl_surface_damage_buffer 0 0 (fi bufferWidth) (fi bufferHeight)
       sendMsg wlSurface $ Request_wl_surface_attach (Just buffer.wlid) 0 0
       sendMsg wlSurface Request_wl_surface_commit

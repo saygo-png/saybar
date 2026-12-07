@@ -70,7 +70,6 @@ library saybar-internal
     pixman-1,
 
   build-depends:
-    JuicyPixels,
     containers,
     fcft-bindings,
     hs-bindgen-runtime,
@@ -83,6 +82,7 @@ library saybar-internal
   exposed-modules:
     Bar
     Config
+    Image
     Module
     Modules.Date
     Modules.Shell
@@ -101,7 +101,6 @@ executable saybar
   pkgconfig-depends: fcft
   main-is: Main.hs
   build-depends:
-    JuicyPixels,
     containers,
     fcft-bindings,
     saybar-internal,

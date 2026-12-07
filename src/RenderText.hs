@@ -1,11 +1,10 @@
 module RenderText (getGlyphs, renderGlyphs, translateGlyph, generateCanvas) where
 
-import Codec.Picture
-import Codec.Picture.Types
 import Control.Monad (foldM)
-import Control.Monad.ST
 import Data.Ix (inRange)
 import Data.Text qualified as T
+import Data.Vector.Storable qualified as VS
+import Data.Vector.Storable.Mutable qualified as MVS
 import Foreign
 import Foreign qualified as Marshal
 import Foreign.C
@@ -13,6 +12,7 @@ import Generated.Fcft
 import Generated.Fcft.FunPtr qualified as FunPtr
 import HsBindgen.Runtime.Marshal qualified as Marshal
 import HsBindgen.Runtime.PtrConst qualified as PtrConst
+import Image
 import Manual.Fcft
 import Relude
 import Types
@@ -32,7 +32,7 @@ renderGlyphs ::
   Ptr Fcft_font ->
   ForeignPtr Fcft_text_run ->
   -- | foreground colour
-  PixelRGBA8 ->
+  Color ->
   -- | pen_x
   Int ->
   -- | pen_y (baseline)
@@ -64,25 +64,15 @@ renderGlyphs font textRunForeign fgColour penX penY = do
 
       pixelData <- castPtr <$> pixman_image_get_data (fcft_glyph_pix glyph) :: IO (Ptr Word8)
       CInt byteStride <- pixman_image_get_stride (fcft_glyph_pix glyph)
-      glyphImage <- newMutableImage glyphW glyphH
+      glyphPixels <- VS.generateM (glyphW * glyphH) $ \i -> do
+        let (row, col) = i `quotRem` glyphW
+        colorize <$> peekElemOff pixelData (row * fromIntegral byteStride + col)
 
-      for_ [0 .. glyphH - 1] $ \row ->
-        for_ [0 .. glyphW - 1] $ \col -> do
-          alpha <- peekElemOff pixelData (row * fromIntegral byteStride + col)
-          blitPixel glyphImage row col alpha
+      pure (RenderedGlyph (Image glyphW glyphH glyphPixels) originX originY, advanceX)
 
-      frozenImage <- freezeImage glyphImage
-      pure (RenderedGlyph frozenImage originX originY, advanceX)
-
-    blitPixel glyphImage row col alpha = case alpha of
-      0 -> pure ()
-      a -> writePixel glyphImage col row $ withAlpha a fgColour
-
-    withAlpha alpha (PixelRGBA8 fgR fgG fgB fgA) =
-      PixelRGBA8 fgR fgG fgB $ fromIntegral (alphaI * fgAI `div` 255 :: Word16)
-      where
-        alphaI = fromIntegral alpha
-        fgAI = fromIntegral fgA
+    colorize :: Word8 -> Word32
+    colorize 0 = 0
+    colorize coverage = premultiplied fgColour coverage
 
 -- | Move a glyph by an offset.
 translateGlyph :: Float -> Float -> RenderedGlyph -> RenderedGlyph
@@ -93,26 +83,21 @@ translateGlyph dx dy g =
     }
 
 -- | Blit glyphs onto a canvas.
-generateCanvas :: Int -> Int -> [RenderedGlyph] -> Image PixelRGBA8
-generateCanvas w h glyphs = runST $ do
+generateCanvas :: Int -> Int -> [RenderedGlyph] -> Image
+generateCanvas w h glyphs = Image w h $ VS.create $ do
   -- Initialize a transparent canvas
-  canvas <- newMutableImage w h
+  canvas <- MVS.replicate (w * h) 0
 
   forM_ glyphs $ \glyph -> do
     let glyphImg = glyph.rgImage
-        glyphBaseX = glyph.rgX
-        glyphBaseY = glyph.rgY
-        glyphImgW = glyphImg.imageWidth
-        glyphImgH = glyphImg.imageHeight
 
     -- Stamp each pixel of the glyph onto the canvas
-    forM_ [0 .. glyphImgW - 1] $ \x ->
-      forM_ [0 .. glyphImgH - 1] $ \y -> do
-        let targetX = glyphBaseX + x
-            targetY = glyphBaseY + y
+    forM_ [0 .. glyphImg.width - 1] $ \x ->
+      forM_ [0 .. glyphImg.height - 1] $ \y -> do
+        let targetX = glyph.rgX + x
+            targetY = glyph.rgY + y
         -- Boundary check to prevent crashes if a glyph peaks off-screen
-        when (inRange ((0, 0), (w - 1, h - 1)) (targetX, targetY)) $ do
-          let newPixel = pixelAt glyphImg x y
-          writePixel canvas targetX targetY newPixel
+        when (inRange ((0, 0), (w - 1, h - 1)) (targetX, targetY))
+          $ MVS.unsafeWrite canvas (targetY * w + targetX) (VS.unsafeIndex glyphImg.pixels (y * glyphImg.width + x))
 
-  unsafeFreezeImage canvas
+  pure canvas
