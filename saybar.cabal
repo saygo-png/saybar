@@ -83,7 +83,10 @@ library saybar-internal
   exposed-modules:
     Bar
     Config
-    Modules
+    Module
+    Modules.Date
+    Modules.Shell
+    Modules.Workspaces
     RenderText
     Types
     Utils

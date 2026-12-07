@@ -1,8 +1,10 @@
 module Config (colorChannels, bufferWidth, bufferHeight, poolName, colorFormat, makeModules) where
 
-import Modules
+import Module
+import Modules.Date
+import Modules.Shell
+import Modules.Workspaces
 import Relude
-import Types
 
 bufferWidth :: Word32
 bufferWidth = 1920
@@ -19,14 +21,13 @@ colorFormat = 0 -- ARGB8888
 colorChannels :: Word32
 colorChannels = 4
 
-{- | Build the ordered list of bar modules.
-  Called once from Main after the workspace TVar is created.
+{- | The ordered list of bar modules.
   Add, remove, or reorder modules here.
 -}
-makeModules :: TVar [Workspace] -> [Either Spacer BarModule]
-makeModules wsVar =
-  [ Right $ workspaceModule wsVar
+makeModules :: [Either Spacer BarModule]
+makeModules =
+  [ Right workspaceModule
   , Left Spacer
-  , Right $ mkShellModule "free-space" 30000
+  , Right $ shellModule "free-space" 30000
   , Right dateModule
   ]

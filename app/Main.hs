@@ -7,7 +7,6 @@ import Codec.Picture (PixelRGBA8 (..))
 import Codec.Picture.Types (Image)
 import Config
 import Control.Exception
-import Data.Map qualified as Map
 import Data.Set qualified as Set
 import Foreign (nullPtr)
 import GHC.Conc (orElse, retry)
@@ -15,14 +14,13 @@ import GHC.IO.Handle
 import Generated.Fcft
 import Generated.Fcft.Safe
 import Manual.Fcft
-import Modules
+import Module
 import Relude hiding (ByteString, get, isPrefixOf, put)
 import RenderText (getGlyphs, renderGlyphs)
 import Sayland
 import System.Posix (ownerReadMode, ownerWriteMode, setFdSize, unionFileModes)
 import System.Posix.IO
 import System.Posix.SharedMem
-import Types
 import Utils
 
 table :: ProtocolTable
@@ -46,12 +44,6 @@ program = do
   wlDisplay <- getWlDisplay
   registry <- newObject wlDisplay Request_wl_display_get_registry
 
-  -- `pendingRef` accumulates event-by-event within a batch.
-  -- `committed` is only updated on `done` and is what gets rendered.
-  -- This means the render loop always sees a consistent snapshot (is atomic).
-  pendingRef :: IORef WorkspaceMap <- newIORef mempty
-  committed :: TVar WorkspaceMap <- newTVarIO mempty
-  workspacesVar :: TVar [Workspace] <- newTVarIO mempty -- live workspace list
   wakeUp :: TMVar () <- newEmptyTMVarIO
   serial :: TMVar Word32 <- newEmptyTMVarIO
   freeBuffer :: TMVar () <- newEmptyTMVarIO
@@ -65,21 +57,6 @@ program = do
   layerShell <- bindToInterface registry
 
   onEventDo $ \_ -> \case
-    Event_ext_workspace_manager_v1_done -> do
-      pending <- readIORef pendingRef
-      let resolved = resolveWorkspaces pending
-      atomically $ do
-        writeTVar committed pending
-        forM_ resolved $ writeTVar workspacesVar
-        void $ tryPutTMVar wakeUp ()
-    _ -> pass
-
-  onEventDo $ \oid ev ->
-    modifyIORef pendingRef $ \pending -> workspaceEventsHandler pending (fromAnyObjectID oid) ev
-
-  _ext_workspace_manager_V1ID <- bindToInterface @Ext_workspace_manager_v1 registry
-
-  onEventDo $ \_ -> \case
     (Event_zwlr_layer_surface_v1_configure s _ _) ->
       atomically $ tryTakeTMVar serial >> putTMVar serial s
     Event_zwlr_layer_surface_v1_closed -> atomically $ writeTVar closed True
@@ -88,8 +65,12 @@ program = do
     Event_wl_buffer_release ->
       atomically . void $ tryTakeTMVar freeBuffer
 
-  let modules = makeModules workspacesVar
-  startModules (rights modules) wakeUp
+  let moduleEnv =
+        ModuleEnv
+          { registry = registry
+          , requestRedraw = atomically . void $ tryPutTMVar wakeUp ()
+          }
+  modules <- traverse (traverse (startModule moduleEnv)) makeModules
 
   let createBar = do
         wlSurfaceID <- newObject wlCompositor Request_wl_compositor_create_surface
@@ -181,12 +162,3 @@ program = do
       sendMsg wlSurface $ Request_wl_surface_damage_buffer 0 0 (fi bufferWidth) (fi bufferHeight)
       sendMsg wlSurface $ Request_wl_surface_attach (Just buffer.wlid) 0 0
       sendMsg wlSurface Request_wl_surface_commit
-
-    -- \| Promote a WorkspaceMap to a clean sorted [Workspace].
-    --   Returns Nothing if any workspace is still missing fields.
-    resolveWorkspaces :: WorkspaceMap -> Maybe [Workspace]
-    resolveWorkspaces m =
-      sortOn (.wsCoordinates) <$> traverse promote (Map.elems m)
-      where
-        promote (PendingWorkspace (Just n) (Just c) (Just s)) = Just (Workspace n c s)
-        promote _ = Nothing

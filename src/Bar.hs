@@ -1,14 +1,12 @@
-module Bar (writeSwizzledRGBAtoBGRA, workspaceEventsHandler, renderBar) where
+module Bar (writeSwizzledRGBAtoBGRA, renderBar) where
 
 import Codec.Picture
 import Config
-import Data.Map qualified as Map
 import Data.Vector.Storable qualified as VS
 import GHC.IO.Handle (hPutBuf)
-import Modules
-import Relude hiding (ByteString, get, isPrefixOf, put)
+import Module
+import Relude hiding (ByteString)
 import RenderText
-import Sayland
 import Types
 
 fi :: forall a b. (Integral a, Num b) => a -> b
@@ -34,35 +32,11 @@ writeSwizzledRGBAtoBGRA handle image =
             2 -> premul r a
             _ -> a
 
-workspaceEventsHandler :: WorkspaceMap -> Word32 -> Event_ext_workspace_handle_v1 -> WorkspaceMap
-workspaceEventsHandler workspaces oid = \case
-  Event_ext_workspace_handle_v1_name name -> update $ \w -> w{pwName = Just $ fromWlText name}
-  Event_ext_workspace_handle_v1_coordinates cords -> update $ \w -> w{pwCoordinates = Just . fi . sum $ decodeCoordinates cords}
-  Event_ext_workspace_handle_v1_state wState -> update $ \w -> w{pwState = Just $ decodeState wState}
-  Event_ext_workspace_handle_v1_removed -> Map.delete oid workspaces
-  _ -> workspaces
-  where
-    update f = Map.insert oid (f current) workspaces
-    current = Map.findWithDefault (PendingWorkspace Nothing Nothing Nothing) oid workspaces
-
-    decodeState s
-      | s.state_urgent = Urgent
-      | s.state_active = Active
-      | s.state_hidden = Hidden
-      | otherwise = Inactive
-
-    -- Coordinates are an array of uints.
-    decodeCoordinates :: WlArray -> [WlUInt]
-    decodeCoordinates (WlArray bytes) = unfoldr next bytes
-      where
-        next rest = case runWireGet getWlUInt [] rest of
-          (Right uint, rest', _) -> Just (uint, rest')
-          (Left _, _, _) -> Nothing
-
--- | Run every module left-to-right, compose their drawings, rasterize.
---   Each module's render function returns the pixel width it consumed,
---   which is used to advance the pen for the next module.
-renderBar :: RenderCtx -> [Either Spacer BarModule] -> IO (Image PixelRGBA8)
+{- | Run every module left-to-right, compose their drawings, rasterize.
+  Each module's render function returns the pixel width it consumed,
+  which is used to advance the pen for the next module.
+-}
+renderBar :: RenderCtx -> [Either Spacer StartedModule] -> IO (Image PixelRGBA8)
 renderBar ctx modules = do
   drawings <- mapM (runModule ctx) modules
   let finalGlyphs = map (translateGlyph 0 (-13)) $ composeDrawings drawings
