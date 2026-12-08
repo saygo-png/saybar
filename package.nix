@@ -7,6 +7,7 @@
 niceHaskell.mkPackageNoIFD {
   src = ./.;
   cabal2nix = ./cabal.nix;
+  enableSeparateBinOutput = true;
   # Liquid Haskell checks src/Image.hs while compiling and needs the z3 SMT solver.
   overrideCabal = old: {libraryToolDepends = (old.libraryToolDepends or []) ++ [z3];};
   dependencies = {
